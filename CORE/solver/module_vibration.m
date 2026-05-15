@@ -27,13 +27,7 @@ conn  = geom.conn;
 presc  = bc.presc;
 fixity = bc.fixity;
 
-normal_type = lower(FEM.normal_type);
-switch normal_type
-        case 'avg',   normal_all = geom.normal_avg;
-        case 'ele',   normal_all = geom.normal_ele;
-        case 'ril',   normal_all = geom.normal_ril;
-        case 'adapt', normal_all = geom.normal_adapt;
-end
+normal = geom.normal;
 
 % Number of modes to extract (default to 10 if not specified)
 if isfield(FEM, 'num_modes')
@@ -101,7 +95,7 @@ for idx = 1:n_elem
         % Extract Element Data
         ni = conn(idx,:);
         xyz_elem   = xyz(ni,:);
-        normal_elem = squeeze(normal_all(idx, :, :));
+        bas_n_elem = squeeze(normal(idx, :, :));
         prop_const_elem = prop_const(prop_ID(idx));
 
             % Global DOF Indices
@@ -110,7 +104,7 @@ for idx = 1:n_elem
 
     % Element Stiffness
     Ke_temp = cell(1, num_Ke_cache);     % Create a temporary cell array to hold however many outputs the element gives
-    [Ke_temp{:}] = handle_K(xyz_elem, prop_const_elem, normal_elem, misc);
+    [Ke_temp{:}] = handle_K(xyz_elem, prop_const_elem, bas_n_elem, misc);
     
     % 'Ke' is the first output, the others is energy
     Ke = Ke_temp{1};
