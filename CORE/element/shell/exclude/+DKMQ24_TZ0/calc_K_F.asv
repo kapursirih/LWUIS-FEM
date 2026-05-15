@@ -1,0 +1,28 @@
+
+function [K_EL,F_EL]=K_F(xyz_EL,ndof,mat,fb,coef_fic,type_n)
+
+
+
+% shell strain
+[B,dA_recap] = func_B_shell(xyz_EL,mat,type_n);
+
+% strain for fictitious stiffness
+[Bx_thtz,By_thtz,Bbar_thtz,dA_recap] = func_B_fic(xyz_EL,mat,type_n);
+
+% shell stiffness(membrane, bending)
+[K_EL]=func_K(mat,dA_recap,B,ndof);
+
+% fictitious stiffness
+alpha=coef_fic(1)*mat.Db;
+alphabar=coef_fic(2)*mat.Ds;
+[K_tzx]=func_K_fic(dA_recap,scaling.alpha,Bx_thtz);
+[K_tzy]=func_K_fic(dA_recap,scaling.alpha,By_thtz);
+[K_tzbar]=func_K_fic(dA_recap,scaling.alphabar,Bbar_thtz);
+K_fic=K_tzx+K_tzy+K_tzbar;
+
+% total stiffness
+[K_EL]=K_EL+K_fic;
+
+% force
+[F_EL]=func_F(dA_recap,fb,ndof);
+end

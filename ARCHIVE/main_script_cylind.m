@@ -1,0 +1,296 @@
+% =========================================================================
+% MAIN SCRIPT: PARAMETRIC STUDY OF SHELL ELEMENTS
+% =========================================================================
+% DESCRIPTION:
+%   This script performs a parametric sweep analysis on finite element shell
+%   structures. It iterates through defined ranges of coefficients, element
+%   types, and mesh densities.
+%
+% OUTPUT:
+%   - Terminal progress updates.
+%   - A recap table summarizing input parameters, results, and execution time.
+% =========================================================================
+
+%% 1. INITIALIZATION
+% -------------------------------------------------------------------------
+% Clear workspace, command window, and close figures
+clear; clc; close all;
+format short;
+
+% Initialize performance profiling tools
+profile off; profile on;
+
+% -------------------------------------------------------------------------
+% Core Environment Setup
+% -------------------------------------------------------------------------
+% Prompt user to load external core libraries/paths if necessary
+resp = strtrim(lower(input("Do you want to initiate core program? [Y/N]: ", 's')));
+
+% Check user response and file existence before running initialization
+if any(strcmp(resp, {'y', 'yes'}))
+    if exist('CORE/init.m', 'file')
+        run('CORE/init.m');
+    else
+        warning('CORE/init.m not found. Proceeding without initialization.');
+    end
+end
+
+%% 2. PARAMETRIC LOOP CONFIGURATION
+% -------------------------------------------------------------------------
+% Start global timer for the entire study
+total_timer = tic;
+loop = 0;
+
+% Set Base Finite Element Parameters
+FEM.num_dof = 6; % Degrees of Freedom per node
+
+% Define Parameter Ranges (Sweep Variables)
+range_coef_fic  = [1e-6];         % Fictitious coefficient values
+range_normal_type = {'ele'};
+range_elem_name = {
+    'DKMQ24'
+    % 'DKMQ24', 'BKWH24', 'MITC24'
+    % 'BKWH24', 'DKMQ24', 'DKQ24', 'MITC24'
+    % 'DKQ24', 'DKMQ24', 'BKWH24', 'MITC24'
+    % 'BKWH24_FIC0', 'BKWH24_FIC1'
+    % 'DKMQ24_FIC0', 'DKMQ24_FIC1'
+    % 'DKQ24_FIC0' , 'DKQ24_FIC1'
+    % 'MITC24_FIC0', 'MITC24_FIC1'
+    };           % Cell array of element type names
+range_h          = [3 15];
+range_mesh1      = [2 4 8 16 32 64 128];   % Mesh division densities
+range_mesh2      = [2 4 8 16 32 64 128];   % Mesh division densities
+range_mesh1      = [8 12 16 20 24 32];   % Mesh division densities
+range_mesh2      = [8 12 16 20 24 32];   % Mesh division densities
+
+range_lamina = {'2-layer', '10-layer'};
+range_kappa = {[5/6, 0; 0, 5/6], [5/6, 0; 0, 5/6]};
+% range_kappa = {[0.5829, 0; 0, 0.8027], [0.684, 0; 0, 0.6023]}; % modify
+range_h_list = {[1/2, 1/2], [1/10, 1/10, 1/10, 1/10, 1/10, 1/10, 1/10, 1/10, 1/10, 1/10]};
+range_C_list = {[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}; % C weaker factor
+range_tt_list = {[0, 90], [0, 90, 0, 90, 0, 90, 0, 90, 0, 90]};
+
+
+% Calculate Total Iterations for Progress Tracking
+total_steps = ...
+    numel(range_coef_fic) * ...
+    numel(range_normal_type) * ...
+    numel(range_elem_name) * ...
+    numel(range_h) * ...
+    numel(range_lamina) * ...
+    numel(range_mesh1);
+
+% Display Start Banner
+fprintf('\n============================================================\n');
+fprintf('STARTING PARAMETRIC STUDY (%d Total Cases)\n', total_steps);
+fprintf('==============================================================\n');
+
+% Pre-allocate cell array for results to optimize memory usage
+% Columns: [Element, Coef_Fic, Mesh, Nu, Kappa, Result, Time]
+recap_data = cell(total_steps, 15);
+
+%% 3. EXECUTION LOOP
+% -------------------------------------------------------------------------
+for coef_fic = range_coef_fic
+    for normal_type_temp = range_normal_type
+        normal_type = normal_type_temp{:};
+        for elem_name_temp = range_elem_name(:).'
+            elem_name = elem_name_temp{:}; % Extract string from cell
+            for idx_h = 1:length(range_h)
+                for idx_lamina = 1:length(range_lamina)
+                    for idx_mesh = 1:length(range_mesh1)
+                        % -------------------------------------------------------------
+                        % Iteration Setup
+                        % -------------------------------------------------------------
+                        loop = loop + 1;
+                        loop_tic = tic; % Start timer for specific iteration
+                        % Print Start Status, Format: [Step/Total] ElementName |
+                        fprintf('[%02d/%d] %-8s |... ', loop, total_steps, elem_name);
+                        % Update FEM Structure with Current Parameters
+                        FEM.coef_fic     = coef_fic;
+                        FEM.normal_type  = normal_type;
+                        FEM.package_name = elem_name;
+                        FEM.elem_name    = elem_name;
+                        FEM.h            = range_h(idx_h);
+                        FEM.num_mesh1    = range_mesh1(idx_mesh);
+                        FEM.num_mesh2    = range_mesh2(idx_mesh);
+                        FEM.lamina_name  = range_lamina{idx_lamina};
+                        FEM.kappa        = range_kappa{idx_lamina};
+                        FEM.h_list       = range_h_list{idx_lamina};
+                        FEM.C_list       = range_C_list{idx_lamina};
+                        FEM.tt_list      = range_tt_list{idx_lamina};
+
+                        % -------------------------------------------------------------
+                        % Run Analysis
+                        % -------------------------------------------------------------
+                        % Call wrapper to handle geometry, material, and solver
+                        [res, geom, bc, mat, force] = func_loop_wrapper(FEM);
+
+                        % -------------------------------------------------------------
+                        % Data Storage & Status Update
+                        % -------------------------------------------------------------
+                        loop_time = toc(loop_tic); % Calculate iteration duration
+
+                        % Print Success Status
+                        fprintf('Done (%.3fs)\n', loop_time);
+
+                        % Store results in recap cell array
+                        recap_data(loop, :) = { ...
+                            string(FEM.elem_name), ... % Element Type
+                            string(FEM.normal_type), ... % normal type
+                            FEM.coef_fic,          ... % Fictitious Coeff
+                            FEM.lamina_name,            ...
+                            mat.h, ...
+                            FEM.num_mesh1,           ... % Mesh Density
+                            geom.En,               ...
+                            geom.En_c, ...
+                            geom.En_cs, ...
+                            geom.En_b, ...
+                            geom.En_s, ...
+                            geom.En_mb, ...
+                            res.val,               ... % Displacement Result
+                            res.time_assembly,      ...
+                            res.time_solver         ...
+                            };
+                    end
+                end
+            end
+        end
+    end
+end
+
+%% 4. POST-PROCESSING & DISPLAY
+% -------------------------------------------------------------------------
+% Define Column Headers for the Summary Table
+header_names = [...
+    "Element",...
+    "Normal_type", ...
+    "Coef_Fic", ...
+    'prop1',...
+    'prop2', ...
+    'h', ....
+    "N_Mesh1", ...
+    "N_Mesh2", ...
+    'Energy', ...
+    'Energy_c', ...
+    'Energy_cs', ...
+    'Energy_b', ...
+    'Energy_s', ...
+    'Energy_mb', ...
+    "Result",...
+    "Time1",...
+    "Time2"];
+
+% Convert Cell Array to MATLAB Table for better visualization
+recap_table = cell2table(recap_data, "VariableNames", header_names);
+recap_table = splitvars(recap_table);
+
+
+% Display Final Summary and Global Timing
+fprintf('\n============================================================\n');
+fprintf('STUDY COMPLETE\n');
+fprintf('Total Execution Time: %.2f seconds\n', toc(total_timer));
+fprintf('============================================================\n');
+
+% Output the Result Table to Command Window
+disp(recap_table);
+timestamp = string(datetime('now', 'Format', 'yyyy-MM-dd_HH-mm'));
+filename = "recap_table_" + timestamp + ".mat";
+
+% Check user response and file existence before running initialization
+resp = strtrim(lower(input("Do you want to save the result? [Y/N]: ", 's')));
+if any(strcmp(resp, {'y', 'yes'}))
+    save(filename, 'recap_table');
+    fprintf('result is saved');
+else
+    fprintf('result is not saved');
+end
+
+%% 5. FUNCTIONS
+% -------------------------------------------------------------------------
+function [res, geom, bc, mat, force] = func_loop_wrapper(FEM)
+% FUNC_LOOP_WRAPPER
+% Purpose:
+%   Orchestrates the individual analysis step. It handles mesh generation,
+%   material property calculations, and the static solver call.
+%
+% Input:
+%   FEM - Structure containing current iteration parameters
+%
+% Output:
+%   res   - Result structure containing displacement values
+%   geom  - Geometry structure (nodes, connectivity, normals)
+%   bc    - Boundary conditions
+%   mat   - Material properties
+%   force - Load vectors
+
+
+
+% 1. GEOMETRY AND BOUNDARY CONDITION
+FEM.fixity_code = ["VXZ";"WXY";"UWY";"UYZ"];
+FEM.R = 300;
+FEM.L = 600;
+[geom,bc,res]=func_shell_cylind_4n_reg(FEM); % circular plate generator
+
+% 6. MATERIAL
+mat.E_L_ref = 25;
+mat.E_T_ref = 1;
+mat.nu_LT_ref = 0.25;
+mat.nu_TZ_ref = 0.25;
+mat.h_list = FEM.h_list * FEM.h;
+mat.G_LT_ref = 0.5;
+mat.G_LZ_ref = 0.5; % still assumption
+mat.G_TZ_ref = 0.2;
+
+
+mat.kappa = FEM.kappa;
+mat.tt_list = FEM.tt_list;
+mat.C_list = FEM.C_list;
+mat = func_mat_sandwich_ortho(mat);
+
+% 6. FORCES (force)
+%----------------------------------------------------------------------
+force.nodal=[1 zeros(1, FEM.num_dof)];
+force.nodal(1,1+3)=-1/4;
+
+force.body=[0 0 0 0 0 0]; % body force on dof 1,2,3,..
+force.edge=[1 2 zeros(1, FEM.num_dof)]; % distributed force on dof 1,2,3...
+
+trisurf(geom.conn,geom.xyz(:,1),geom.xyz(:,2),geom.xyz(:,3))
+hold on
+hold off
+% calculate normal vector based on geometry
+switch lower(FEM.normal_type)
+    case 'ril'
+        geom.normal = geom.normal_ril;
+    case 'avg'
+        geom.normal = geom.normal_avg;
+    case 'ele'
+        geom.normal = [];
+end
+
+% 4. Adjust Coefficient based on Bending Stiffness (D_ben)
+FEM.coef_fic = FEM.coef_fic * mat.H_LL;
+
+% 5. Run Static Solver Module
+[glob, geom] = module_static_energy(FEM, geom, bc, mat, force);
+
+norm_coef = 10 * mat.E_L_ref * mat.h^3 / FEM.R^2;
+
+% 6. Extract Specific Nodal Result (based on res.ID)
+res.val = geom.U_nodal(res.ID, 3) * norm_coef;
+
+% magn = 0.3
+% geom.deform = geom.xyz + geom.U_nodal(:,1:3) *magn;
+% 
+% 
+% trimesh(geom.conn,geom.xyz(:,1),geom.xyz(:,2),geom.xyz(:,3))
+% hold on
+% quiver3(geom.xyz(:,1),geom.xyz(:,2),geom.xyz(:,3),geom.F_nodal(:,1),geom.F_nodal(:,2),geom.F_nodal(:,3))
+% trisurf(geom.conn,geom.deform(:,1),geom.deform(:,2),geom.deform(:,3))
+% hold off
+
+
+res.time_assembly = geom.time_assembly;
+res.time_solver = geom.time_solver;
+end

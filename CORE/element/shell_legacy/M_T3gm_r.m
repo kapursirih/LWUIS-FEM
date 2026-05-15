@@ -1,0 +1,49 @@
+function [M,T] = M_T3gm_r(xy,xyloc,u,Hmat,Dmat)
+% N=@(s,t) [1-s-t s t];
+% dN=@(s,t) [-1 1 0
+%            -1 0 1];
+
+x=xy(:,1);
+y=xy(:,2);
+xloc=xyloc(1);
+yloc=xyloc(2);   
+Hm=Hmat{1};
+Hmb=Hmat{2};
+Hb=Hmat{3};
+Hs=Hmat{4};
+Dm=Dmat(1);
+Dmb=Dmat(2);
+Db=Dmat(3);
+Ds=Dmat(4);
+
+% indeks
+i=[1 2 3]; j=[2 3 1]; k=[1 2 3];
+
+% yji, xji, L, S, Area
+yji=y(j)-y(i); xji=x(j)-x(i);
+L(k,1)=(xji.^2+yji.^2).^0.5;
+S(k)=yji./L(k); C(k)=xji./L(k);
+Ar=0.5*(xji(3)*yji(1)-xji(1)*yji(3));
+
+%lower order Bending part
+Bb_u = 1/(2*Ar)*[0 -yji(2) 0 0 -yji(3) 0 0 -yji(1) 0
+    0 0 xji(2) 0 0 xji(3) 0 0 xji(1)
+    0 xji(2) -yji(2) 0 xji(3) -yji(3) 0 xji(1) -yji(1)]; %ok
+
+% shear part
+A_u=0.5*[
+    -2/L(1) C(1) S(1) 2/L(1) C(1) S(1) 0 0 0
+    0 0 0 -2/L(2) C(2) S(2) 2/L(2) C(2) S(2)
+    2/L(3) C(3) S(3) 0 0 0 -2/L(3) C(3) S(3)];
+A=[C(1)*S(3)-C(3)*S(1)
+    C(2)*S(1)-C(1)*S(2)
+    C(3)*S(2)-C(2)*S(3)];
+Bs_gm=1/3*[S(3)/A(1)-S(2)/A(2) S(1)/A(2)-S(3)/A(3) S(2)/A(3)-S(1)/A(1)
+    C(2)/A(2)-C(3)/A(1) C(3)/A(3)-C(1)/A(2) C(1)/A(1)-C(2)/A(3)];
+%% momen and shear
+Bb=Bb_u;
+M=Hb*Bb*u;
+Bs=Bs_gm*A_u;
+T=Hs*Bs*u;
+
+end

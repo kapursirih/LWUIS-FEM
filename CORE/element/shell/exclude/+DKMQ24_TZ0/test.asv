@@ -1,0 +1,1 @@
+function [K_EL,F_EL]=func_K_F(xyz_EL,ndof,mat,fb,coef_fic,type_n)
