@@ -72,7 +72,7 @@ function [FEM, geom, bc] = func(FEM)
     
     % Connectivity (conn)
     node_map = reshape(1:size(xyz,1), num_nodes_side, num_nodes_side);
-    conn = zeros(num_elems, 4);
+    conn = zeros(num_elems, num_elem_nodes);
     idx = 0;
     for jj = 1:num_mesh
         for ii = 1:num_mesh
