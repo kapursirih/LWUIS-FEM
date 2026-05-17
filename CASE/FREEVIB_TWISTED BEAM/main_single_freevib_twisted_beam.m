@@ -25,8 +25,8 @@ resp = questdlg("Do you want to initialize the core program?", ... % The questio
     'Yes', 'No', 'Yes');                           % Button 1, Button 2, Default button
 switch resp
     case 'Yes'
-        if exist('CORE/init.m', 'file')
-            run('CORE/init.m');
+        if exist('../../CORE/init.m', 'file')
+            run('../../CORE/init.m');
         else
             warning('CORE/init.m not found. Proceeding without initialization.');
         end
@@ -37,8 +37,8 @@ end
 FEM.package_name = 'DKMQ24';
 FEM.elem_name = '';
 FEM.coef_fic = 10^-3;
-FEM.normal_type = 'ELE';
-FEM.mass_type = 'lumped';
+FEM.normal_type = 'real'; % element, average, adaptive, real
+FEM.mass_type = ''; % consistent, lumped
 FEM.area_type = 'accurate';
 FEM.nu = 0.4;
 FEM.kappa = 5/6;
@@ -55,7 +55,7 @@ FEM.num_dof = 6;         % Degrees of Freedom per node
 
 % Boundary Condition (Side 1, 2, 3, 4)
 % Usually for twisted beams, Side 4 (root) is fully clamped (UVWXYZ)
-FEM.fixity_code = [""; ""; ""; "UVWXYZ"]; 
+FEM.fixity_code = [""; ""; ""; ""]; 
 
 % generate a structure geometry
 [FEM,geom,bc]=func_twisted_beam(FEM);
@@ -86,12 +86,12 @@ prop.assignID = ones(FEM.num_elems, 1);
 % 1 = element side, option: 1 = side 1-2, 2 = side 1-4
 % 2 = axis plane, option: 1 = XZ, 2 = YZ, 3 = XY
 % 3 = global axis paralel, option: 1= X axis, 2 = Y axis, 3 = Z axis
-FEM.t_method = 2;
+FEM.t_method = 1;
 FEM.t_option = 1;
 
 % NORMAL VECTOR METHOD
 angle_tolerance = 45; % for adapt type
-geom = func_calc_normals(geom, angle_tolerance);
+geom = func_calc_normals(FEM, geom);
 
 % RUN THE MODULE ANALYSIS
 [res_vib, geom, glob] = module_vibration(FEM, geom, bc, prop);

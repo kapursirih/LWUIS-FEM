@@ -78,7 +78,7 @@ s_list = linspace(s_start, s_end, num_nodes_b); % width position list on 1 secti
 % X: beam lateral dir., Y: beam long dir., Z: vertical dir.
 idx = 0;
 xyz = zeros(num_nodes,3);
-normal_real_nodal = zeros(num_nodes,3);
+normal_ril_nodal = zeros(num_nodes,3);
 
 for jj = 1:num_nodes_b
     for ii = 1:num_nodes_L
@@ -95,7 +95,7 @@ for jj = 1:num_nodes_b
         n_y =  s;
         n_z =  2 * L / pi() * sin(theta);
         n_L = ((2 * L / pi())^2 + s^2)^0.5;
-        normal_real_nodal(idx, :) = [n_x, n_y, n_z] / n_L;
+        normal_ril_nodal(idx, :) = [n_x, n_y, n_z] / n_L;
     end
 end
 
@@ -112,11 +112,11 @@ for jj = 1:num_mesh_b
 end
 
 % Convert Nodal Normals to Element Format [num_elems x 4 x 3]
-normal_real = zeros(num_elems, num_elem_nodes, 3);
+normal_ril = zeros(num_elems, num_elem_nodes, 3);
 for i = 1:num_elems
     for j = 1:num_elem_nodes
         node_id = conn(i, j);  
-        normal_real(i, j, :) = normal_real_nodal(node_id, :);
+        normal_ril(i, j, :) = normal_ril_nodal(node_id, :);
     end
 end
 
@@ -211,8 +211,8 @@ geom.conn = conn;
 geom.node_map = node_map;
 
 % The 'n_ril' variable ensures it seamlessly integrates with your new normal engine
-geom.normal_real = normal_real;             % [num_elems x 4 x 3] Exact Analytical
-geom.normal_real_nodal = normal_real_nodal; % [num_nodes x 3] For Plotting only
+geom.normal_ril = normal_ril;             % [num_elems x 4 x 3] Exact Analytical
+geom.normal_ril_nodal = normal_ril_nodal; % [num_nodes x 3] For Plotting only
 
 bc.fixity     = fixity;
 bc.fixity_map = fixity_map;

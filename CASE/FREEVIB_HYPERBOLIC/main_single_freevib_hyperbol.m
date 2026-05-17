@@ -32,7 +32,7 @@ resp = questdlg("Do you want to initialize the core program?", ... % The questio
     'Yes', 'No', 'Yes');                           % Button 1, Button 2, Default button
 switch resp
     case 'Yes'
-        if exist('CORE/init.m', 'file')
+        if exist('../../CORE/init.m', 'file')
             run('../../CORE/init.m');
         else
             warning('CORE/init.m not found. Proceeding without initialization.');

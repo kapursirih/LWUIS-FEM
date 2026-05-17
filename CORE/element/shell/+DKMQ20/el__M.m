@@ -87,6 +87,9 @@ elseif strcmp(misc.mass_type, 'consistent')
         % Assemble the dense matrix
         Me = Me + (N_mat.' * mu_tensor * N_mat) * dA * weight;
     end
+else
+    % SAFETY NET 2: Wrong mass type
+    error('Invalid misc.mass_type: "%s". Please choose "lumped" or "consistent".', misc.mass_type);
 end
 end
 
