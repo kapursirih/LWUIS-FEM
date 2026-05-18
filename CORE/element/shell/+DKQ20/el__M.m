@@ -4,6 +4,7 @@ function [Me] = el__M(xp, prop, misc)
 rho_m = prop.rho_m;
 rho_b = prop.rho_b;
 rho_mb = prop.rho_mb;
+rho_fic = prop.rho_fic;
 num_dof = misc.num_dof;
 
 % 2. Define the Base Inertia Tensor ONCE (used by both methods)
@@ -15,7 +16,6 @@ if num_dof == 5
         0,      -rho_mb, 0,     rho_b,   0;
         rho_mb, 0,       0,     0,       rho_b];
 elseif num_dof == 6
-    rho_fic = rho_b / 1000;
     mu_tensor = [
         rho_m,  0,       0,     0,       rho_mb, 0;
         0,      rho_m,   0,     -rho_mb, 0,      0;

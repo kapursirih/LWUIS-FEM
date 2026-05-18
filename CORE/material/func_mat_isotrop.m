@@ -75,7 +75,7 @@ function [prop] = func_mat_isotrop(mat,sec)
     rho_m  = rho * h;
     rho_b  = rho * (h^3) / 12;
     rho_mb = 0;
-    rho_fic = rho_b / 1000; % Fictitious drilling inertia for 6th DOF
+    rho_fic = rho_b * 1; % Fictitious drilling inertia for 6th DOF
 
 
     prop.rho_m = rho_m;

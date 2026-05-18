@@ -1,5 +1,5 @@
 
-function [res_vib, geom, glob] = module_vibration(FEM, geom, bc, prop)
+function [glob, geom] = module_vibration(FEM, geom, bc, prop)
 
 % Performs:
 % 1. Dynamic Element Loading (K and M matrices)
@@ -34,6 +34,7 @@ if isfield(FEM, 'num_modes')
     num_modes = FEM.num_modes;
 else
     num_modes = 10;
+fprintf('Defaulting to %d modes...\n', num_modes);
 end
 
 % System Sizes
@@ -177,7 +178,7 @@ fprintf('Solving for lowest %d natural frequencies...\n', num_modes);
 % eigs solves (K - lambda*M)*Phi = 0 for the smallest magnitude ('sm') eigenvalues
 % Phi_free contains mode shapes, Lambda_mat contains omega^2
 try
-    [Phi_free, Lambda_mat] = eigs(K_free, M_free, num_modes, 'sm');
+    [eigmod_free, Lambda_mat] = eigs(K_free, M_free, num_modes, 'smallestabs');
 catch ME
     warning('Eigenvalue solver failed. Check for rigid body motions or unconstrained DOFs.');
     rethrow(ME);
@@ -187,51 +188,51 @@ time_solver = toc(t_solver_start);
 fprintf('Solving completed in %.3f seconds.\n', time_solver);
 
 % Process Eigenvalues (Lambda = omega^2)
-eigenvalues = diag(Lambda_mat);
+eigval = diag(Lambda_mat);
 
 % Sort modes from lowest to highest frequency (eigs doesn't always guarantee order)
-[eigenvalues, sort_idx] = sort(eigenvalues);
-Phi_free = Phi_free(:, sort_idx);
+[eigval, sort_idx] = sort(eigval);
+eigmod_free = eigmod_free(:, sort_idx);
 
 % Calculate Frequencies
-omega   = sqrt(eigenvalues);       % Circular frequency (rad/s)
-freq_Hz = omega / (2 * pi);        % Natural frequency (Hz)
+freq   = sqrt(eigval);       % Circular frequency (rad/s)
+freq_Hz = freq / (2 * pi);        % Natural frequency (Hz)
 
 %======================================================================
 % 6. RECONSTRUCT GLOBAL MODE SHAPES
 %======================================================================
 % Re-insert the zero displacements at the fixed boundaries
-Phi_glob = zeros(n_sys, num_modes);
-Phi_glob(free_dof, :) = Phi_free;
+eigmod = zeros(n_sys, num_modes);
+eigmod(free_dof, :) = eigmod_free;
 
 %======================================================================
 % 7. FORMAT OUTPUTS
 %======================================================================
-res_vib.frequencies_Hz = freq_Hz;
-res_vib.omega_rad_s    = omega;
-res_vib.eigenvalues    = eigenvalues;
+geom.freq_Hz = freq_Hz;
+geom.freq    = freq;
+geom.eigval  = eigval;
 
 % Reshape mode shapes for easy plotting: [Node x DOF x Mode]
-Phi_nodal = zeros(n_node, num_dof, num_modes);
+eigmod_nodal = zeros(n_node, num_dof, num_modes);
 for m = 1:num_modes
-    Phi_nodal(:, :, m) = reshape(Phi_glob(:, m), num_dof, []).';
+    eigmod_nodal(:, :, m) = reshape(eigmod(:, m), num_dof, []).';
 end
-res_vib.Phi_nodal = Phi_nodal;
+geom.eigmod_nodal = eigmod_nodal;
 
 geom.time_assembly = time_assembly;
 geom.time_solver   = time_solver;
 
 glob.K_glob   = K_glob;
 glob.M_glob   = M_glob;
-glob.Phi_glob = Phi_glob;
+glob.Phi_glob = eigmod;
 
-% Print Results to Command Window
-fprintf('\n--- MODAL ANALYSIS RESULTS ---\n');
-fprintf(' Mode | Frequency (Hz) | Omega (rad/s) \n');
-fprintf('--------------------------------------\n');
-for m = 1:num_modes
-    fprintf('  %2d  |  %11.4f   |  %11.4f \n', m, freq_Hz(m), omega(m));
-end
-fprintf('--------------------------------------\n\n');
+% % Print Results to Command Window
+% fprintf('\n--- MODAL ANALYSIS RESULTS ---\n');
+% fprintf(' Mode | Frequency (Hz) | Omega (rad/s) \n');
+% fprintf('--------------------------------------\n');
+% for m = 1:num_modes
+%     fprintf('  %2d  |  %11.4f   |  %11.4f \n', m, freq_Hz(m), freq(m));
+% end
+% fprintf('--------------------------------------\n\n');
 
 end

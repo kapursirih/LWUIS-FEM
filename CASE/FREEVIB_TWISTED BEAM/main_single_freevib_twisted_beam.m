@@ -35,23 +35,30 @@ end
 % STRUCTURE GEOMETRY AND BOUNDARY
 % structure geometry
 FEM.package_name = 'DKMQ24';
+FEM.num_dof = 6;         % Degrees of Freedom per node
 FEM.elem_name = '';
 FEM.coef_fic = 10^-3;
 FEM.normal_type = 'real'; % element, average, adaptive, real
-FEM.mass_type = ''; % consistent, lumped
+FEM.mass_type = 'consistent'; % consistent, lumped
 FEM.area_type = 'accurate';
-FEM.nu = 0.4;
 FEM.kappa = 5/6;
-FEM.h = 0.8;
-FEM.E = 28500;
-FEM.rho = 1;
+FEM.h =  0.0032;
+FEM.rho = 7.9 * 10^(-9);
+FEM.num_modes = 10;
+
+FEM.nu = 0.3;
+FEM.E = 210000;
+
+% FEM.nu = 0.22;
+% FEM.E = 29 * 10^6;
+
+
 
 % 1. Setup FEM Input Structure
 FEM.b = 1.1;             % Width of the plate
 FEM.L = 12;              % Length of the plate
-FEM.num_mesh1 = 12;      % Number of elements along Length (theta direction)
-FEM.num_mesh2 = 2;       % Number of elements along Width (s direction)
-FEM.num_dof = 6;         % Degrees of Freedom per node
+FEM.num_mesh1 = 12;      % Number of elements along Length (L direction)
+FEM.num_mesh2 = 1;       % Number of elements along Width (s direction)
 
 % Boundary Condition (Side 1, 2, 3, 4)
 % Usually for twisted beams, Side 4 (root) is fully clamped (UVWXYZ)
@@ -67,7 +74,7 @@ prop.mat(1).label = 'isotrop';
 prop.mat(1).E = FEM.E;
 prop.mat(1).nu = FEM.nu;
 prop.mat(1).kappa = FEM.kappa;
-prop.mat(1).rho = 1;
+prop.mat(1).rho = FEM.rho;
 
 % section 1
 prop.sec(1).label  = 'Shell';
@@ -86,7 +93,7 @@ prop.assignID = ones(FEM.num_elems, 1);
 % 1 = element side, option: 1 = side 1-2, 2 = side 1-4
 % 2 = axis plane, option: 1 = XZ, 2 = YZ, 3 = XY
 % 3 = global axis paralel, option: 1= X axis, 2 = Y axis, 3 = Z axis
-FEM.t_method = 1;
+FEM.t_method = 2;
 FEM.t_option = 1;
 
 % NORMAL VECTOR METHOD
@@ -94,7 +101,7 @@ angle_tolerance = 45; % for adapt type
 geom = func_calc_normals(FEM, geom);
 
 % RUN THE MODULE ANALYSIS
-[res_vib, geom, glob] = module_vibration(FEM, geom, bc, prop);
+[glob, geom] = module_vibration(FEM, geom, bc, prop);
 % [geom, post] = module_stress_recovery_new(FEM, geom, glob, prop);
 
 % NORMALIZE RESULT
