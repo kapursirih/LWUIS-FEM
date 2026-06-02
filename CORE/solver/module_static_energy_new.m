@@ -1,53 +1,34 @@
 function [glob, geom] = module_static_energy_new(FEM, geom, bc, prop, force)
-% MODULECORE1_R6 Core Linear Static Solver (Professional Edition)
-%--------------------------------------------------------------------------
+
 % Performs:
 % 1. Dynamic Element Loading (Supports Packages)
 % 2. Global Stiffness (K) & Force (F) Assembly (Sparse Triplet Method)
 % 3. External Load Application (Nodal & Body)
 % 4. Boundary Condition Partitioning
 % 5. Linear Solver (U = K\F) & Reaction Calculation
-%--------------------------------------------------------------------------
 
 %======================================================================
 % 1. UNPACK INPUTS
 %======================================================================
-% Analysis type check
-is_static = true;
-if isfield(FEM, 'analysis') && strcmpi(FEM.analysis, 'MODAL')
-    is_static = false;
-end
-
-% FEM Parameters
 elem_name = FEM.elem_name;
 num_dof     = FEM.num_dof;
-
 prop_const = prop.constitutive;
 prop_ID = prop.assignID;
 
 misc.coef_fic = FEM.coef_fic;
 misc.t_method = FEM.t_method;
 misc.t_option = FEM.t_option;
+misc.num_dof = FEM.num_dof;
+% misc.mass_type = FEM.mass_type;
+% misc.area_type = FEM.area_type;
 
 xyz   = geom.xyz;
 conn  = geom.conn;
-normal_type = lower(FEM.normal_type);
 
-presc  = bc.presc;
-fixity = bc.fixity;
-
-% Geometry
-switch normal_type
-        case 'avg'
-            normal_all = geom.normal_avg;
-        case 'ele'
-            normal_all = geom.normal_ele;
-        case 'ril'
-            normal_all = geom.normal_ril;
-        case 'adapt'
-            normal_all = geom.normal_adapt;
+normal  = [];
+if isfield(geom, 'normal') && ~isempty(geom.normal)
+    normal = geom.normal;
 end
-
 
 
 % Safely Unpack Force Vectors
@@ -59,6 +40,17 @@ end
 f_nodal = [];
 if isfield(force, 'nodal') && ~isempty(force.nodal)
     f_nodal = force.nodal;
+end
+
+presc  = [];
+if isfield(bc, 'presc') && ~isempty(bc.presc)
+    presc  = bc.presc;
+
+end
+
+fixity = [];
+if isfield(bc, 'fixity') && ~isempty(bc.fixity)
+    fixity = bc.fixity;
 end
 
 % System Sizes
@@ -78,11 +70,10 @@ end
 
 name_K = [prefix, 'el_', elem_name, '_K'];
 name_F = [prefix, 'el_', elem_name, '_F'];
+
 try
     handle_K = str2func(name_K);
-    if is_static
-        handle_F = str2func(name_F);
-    end
+    handle_F = str2func(name_F);
 catch
     error(['Element function not found: %s or %s. \n' ...
         'Check your folder path or +package name.'], name_K, name_F);
@@ -92,41 +83,43 @@ end
 num_Ke_cache = nargout(handle_K);
 
 %======================================================================
-% 3. ASSEMBLY (Sparse Triplet)
+% 3. ASSEMBLY K and F (Sparse Triplet)
 %======================================================================
 fprintf('Starting assembly for %d elements...\n', n_elem);
 t_assembly_start = tic; % <--- [START TIMER 1]
+
 n_k_elem = (n_node_per_elem * num_dof)^2;
 sz       =  n_elem * n_k_elem;
+
+% Triplets for K
 K_row = zeros(sz, 1);
 K_col = zeros(sz, 1);
 K_val = zeros(sz, 1);
+
 ids_insert = 0;
-F_glob = zeros(n_sys, 1);
 Ke_cache = cell(n_elem, num_Ke_cache);
+F_glob = zeros(n_sys, 1);
 
 for idx = 1:n_elem
     % Extract Element Data
     ni = conn(idx,:);
     xyz_elem   = xyz(ni,:);
-    normal_elem = squeeze(normal_all(idx, :, :));
+    normal_elem = squeeze(normal(idx, :, :));
     prop_const_elem = prop_const(prop_ID(idx));
 
     % Global DOF Indices
     index = (ni-1)*num_dof + (1:num_dof).';
     index = index(:);
-    
+
     % Element Stiffness
     Ke_temp = cell(1, num_Ke_cache);     % Create a temporary cell array to hold however many outputs the element gives
     [Ke_temp{:}] = handle_K(xyz_elem, prop_const_elem, normal_elem, misc);
-    
-    % Ke is ALWAYS the first output. Extract it for the global assembly.
+
+    % 'Ke' is the first output, the others is energy
     Ke = Ke_temp{1};
-    
-    % Cache the entire set of outputs for the Energy Loop
     Ke_cache(idx, :) = Ke_temp;
 
-    
+
     % Store in Sparse Triplets
     [idcol, idrow] = meshgrid(index, index);
     range = ids_insert + (1:numel(Ke));
@@ -134,9 +127,9 @@ for idx = 1:n_elem
     K_col(range) = idcol(:);
     K_val(range) = Ke(:);
     ids_insert = ids_insert + numel(Ke);
-    
+
     % Element Force (F) - Body
-    if is_static && ~isempty(f_body) 
+    if ~isempty(f_body)
         Fe = handle_F(xyz_elem, f_body, n_node);
         F_glob(index) = F_glob(index) + Fe;
     end
@@ -144,21 +137,19 @@ end
 
 % Build Sparse Matrix
 K_glob = sparse(K_row(1:ids_insert), K_col(1:ids_insert), K_val(1:ids_insert), n_sys, n_sys);
+
 time_assembly = toc(t_assembly_start); % <--- [STOP TIMER 1]
 fprintf('Assembly completed in %.3f seconds.\n', time_assembly);
 
 %======================================================================
 % 4. APPLY EXTERNAL LOADS
 %======================================================================
-if is_static
-    % Nodal Forces
-    if ~isempty(f_nodal)
-        for idx = 1:size(f_nodal, 1)
-            ni   = f_nodal(idx, 1);
-            vals = f_nodal(idx, 2:end).';
-            index = (ni-1)*num_dof + (1:num_dof).';
-            F_glob(index) = F_glob(index) + vals;
-        end
+if ~isempty(f_nodal)
+    for idx = 1:size(f_nodal, 1)
+        ni   = f_nodal(idx, 1);
+        vals = f_nodal(idx, 2:end).';
+        index = (ni-1)*num_dof + (1:num_dof).';
+        F_glob(index) = F_glob(index) + vals;
     end
 end
 
@@ -176,9 +167,16 @@ if ~isempty(fixity)
     fix_flags = fixity(:, 2:end);
     ni_list   = fixity(:, 1);
     [row, col]  = find(fix_flags == 1);
+    
+    % Force row and col to be vertical column vectors
+    row = row(:);
+    col = col(:);
+    
     fix_nodes   = ni_list(row);
     fix_dof_add = (fix_nodes - 1) * num_dof + col;
-    fix_dof = [fix_dof; fix_dof_add];
+    
+    % Force vertical stacking
+    fix_dof = [fix_dof(:); fix_dof_add(:)]; 
 end
 
 % Process Prescribed Displacements (bc.presc)
@@ -186,9 +184,14 @@ if ~isempty(presc)
     ni   = presc(:, 1);
     dof  = presc(:, 2);
     vals = presc(:, 3);
+    
     presc_dof = (ni - 1) * num_dof + dof;
-    U_glob(presc_dof) = vals;
-    fix_dof = [fix_dof; presc_dof];
+    
+    % Ensure vals matches the column shape of presc_dof
+    U_glob(presc_dof(:)) = vals(:);
+    
+    % Force vertical stacking
+    fix_dof = [fix_dof(:); presc_dof(:)]; 
 end
 
 % Consolidate Indices
@@ -208,27 +211,27 @@ free_dof = setdiff(all_dof, fix_dof);
 %======================================================================
 R_glob = zeros(n_sys, 1);
 
-if is_static
-    K_free = K_glob(free_dof, free_dof);
-    F_free = F_glob(free_dof);
+K_free = K_glob(free_dof, free_dof);
+F_free = F_glob(free_dof);
 
-    t_solver_start = tic; % <--- [START TIMER 2]
-    fprintf('Solving for %d elements...\n', n_elem);    % Solve
-    U_free = K_free \ F_free;
+% Hitung estimasi RCOND dari matriks K
+cond_K = condest(K_free); 
 
-    time_solver = toc(t_solver_start); % <--- [STOP TIMER 2]
-    fprintf('Solving completed in %.3f seconds.\n', time_solver);
+t_solver_start = tic; % <--- [START TIMER 2]
+fprintf('Solving for %d elements...\n', n_elem);    % Solve
+U_free = K_free \ F_free;
 
-    % Reconstruct Global Displacement
-    U_glob(free_dof) = U_free;
+time_solver = toc(t_solver_start); % <--- [STOP TIMER 2]
+fprintf('Solving completed in %.3f seconds.\n', time_solver);
 
-    % Calculate Reactions (Using stored F_ext)
-    if ~isempty(fix_dof)
-        R_glob(fix_dof) = K_glob(fix_dof,:) * U_glob - F_ext(fix_dof);
-    end
-else
-    % Modal Analysis: Return K and F=0
+% Reconstruct Global Displacement
+U_glob(free_dof) = U_free;
+
+% Calculate Reactions (Using stored F_ext)
+if ~isempty(fix_dof)
+    R_glob(fix_dof) = K_glob(fix_dof,:) * U_glob - F_ext(fix_dof);
 end
+
 
 
 % Energy Calculation
@@ -257,15 +260,15 @@ for idx = 1:n_elem
     % Extract Element Data
     ni = conn(idx,:);
     xyz_elem   = xyz(ni,:);
-    normal_elem = squeeze(normal_all(idx, :, :));
+    normal_elem = squeeze(normal(idx, :, :));
     prop_const_elem = prop_const(prop_ID(idx));
-    
+
     % Global DOF Indices
     index = (ni-1)*num_dof + (1:num_dof).';
     index = index(:);
-    
+
     u_e = U_glob(index);
-    
+
     if num_Ke_cache == 1
         Ke = Ke_cache{idx, 1};
         En    = En + 0.5 * u_e.' * Ke   * u_e;
@@ -286,13 +289,13 @@ for idx = 1:n_elem
             K_u, K_dlt, K_u_dlt,...
             Kb_u, Kb_dlt, Ks_u, Ks_dlt, Kmb_u, Kmb_dlt, ...
             Kb_u_dlt, Ks_u_dlt, Kmb_u_dlt] = handle_K(xyz_elem, prop_const_elem, normal_elem, misc);
-        
+
         En    = En + 0.5 * u_e.' * Ke   * u_e;
         En_m  = En_m   + 0.5 * u_e.' * Km   * u_e;
         En_b  = En_b   + 0.5 * u_e.' * Kb   * u_e;
         En_s  = En_s   + 0.5 * u_e.' * Ks   * u_e;
         En_mb = En_mb  + 0.5 * u_e.' * Kmb  * u_e;
-        
+
         dlt_bt_e = - K_dlt \ K_u_dlt.' * u_e;
         En_u      = En_u + 0.5 * u_e.' * K_u   * u_e;
         En_dlt    = En_dlt + 0.5 * dlt_bt_e.' * K_dlt * dlt_bt_e;
@@ -343,6 +346,8 @@ end
 
 geom.time_assembly = time_assembly;
 geom.time_solver   = time_solver;
+geom.cond_K = cond_K;
+
 
 glob.K = K_glob;
 glob.F = F_glob;

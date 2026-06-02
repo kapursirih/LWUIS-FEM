@@ -1,11 +1,11 @@
-
-function [glob, geom] = module_vibration(FEM, geom, bc, prop)
+function [glob, geom] = module_rigidbody(FEM, geom, bc, prop)
 
 % Performs:
 % 1. Dynamic Element Loading (K and M matrices)
 % 2. Global Stiffness (K) & Mass (M) Assembly (Sparse Triplet Method)
 % 3. Boundary Condition Partitioning (Fixed supports only)
 % 4. Eigenvalue Solver (eigs) for Natural Frequencies & Mode Shapes
+
 
 %======================================================================
 % 1. UNPACK INPUTS
@@ -24,7 +24,7 @@ misc.area_type = FEM.area_type;
 
 xyz   = geom.xyz;
 conn  = geom.conn;
-presc  = bc.presc;
+% presc  = bc.presc;
 fixity = bc.fixity;
 
 normal = geom.normal;
@@ -34,7 +34,7 @@ if isfield(FEM, 'num_modes')
     num_modes = FEM.num_modes;
 else
     num_modes = 10;
-fprintf('Defaulting to %d modes...\n', num_modes);
+    fprintf('Defaulting to %d modes...\n', num_modes);
 end
 
 % System Sizes
@@ -69,7 +69,7 @@ num_Ke_cache = nargout(handle_K);
 % 3. ASSEMBLY (Sparse Triplet for K and M)
 %======================================================================
 fprintf('Starting K and M assembly for %d elements...\n', n_elem);
-t_assembly_start = tic; 
+t_assembly_start = tic;
 
 n_k_elem = (n_node_per_elem * num_dof)^2;
 sz       =  n_elem * n_k_elem;
@@ -80,38 +80,34 @@ K_col = zeros(sz, 1);
 K_val = zeros(sz, 1);
 
 ids_insert = 0;
-
 Ke_cache = cell(n_elem, num_Ke_cache);
 
 for idx = 1:n_elem
-        % Extract Element Data
-        ni = conn(idx,:);
-        xyz_elem   = xyz(ni,:);
-        bas_n_elem = squeeze(normal(idx, :, :));
-        prop_const_elem = prop_const(prop_ID(idx));
+    % Extract Element Data
+    ni = conn(idx,:);
+    xyz_elem   = xyz(ni,:);
+    bas_n_elem = squeeze(normal(idx, :, :));
+    prop_const_elem = prop_const(prop_ID(idx));
 
-            % Global DOF Indices
+    % Global DOF Indices
     index = (ni-1)*num_dof + (1:num_dof).';
     index = index(:);
 
     % Element Stiffness
     Ke_temp = cell(1, num_Ke_cache);     % Create a temporary cell array to hold however many outputs the element gives
     [Ke_temp{:}] = handle_K(xyz_elem, prop_const_elem, bas_n_elem, misc);
-    
+
     % 'Ke' is the first output, the others is energy
     Ke = Ke_temp{1};
     Ke_cache(idx, :) = Ke_temp;
 
- 
+
     % Store in Sparse Triplets
     [idcol, idrow] = meshgrid(index, index);
     range = ids_insert + (1:numel(Ke));
-    
     K_row(range) = idrow(:);
     K_col(range) = idcol(:);
     K_val(range) = Ke(:);
-   
-    
     ids_insert = ids_insert + numel(Ke);
 end
 
@@ -121,7 +117,7 @@ K_glob = sparse(K_row(1:ids_insert), K_col(1:ids_insert), K_val(1:ids_insert), n
 % Enforce exact symmetry to help the eigenvalue solver
 K_glob = (K_glob + K_glob') / 2;
 
-time_assembly = toc(t_assembly_start); 
+time_assembly = toc(t_assembly_start);
 fprintf('Assembly completed in %.3f seconds.\n', time_assembly);
 
 %======================================================================
@@ -151,7 +147,7 @@ free_dof = setdiff(all_dof, fix_dof);
 %======================================================================
 K_free = K_glob(free_dof, free_dof);
 
-t_solver_start = tic; 
+t_solver_start = tic;
 fprintf('Solving for lowest %d natural frequencies...\n', num_modes);
 
 % eigs solves (K - lambda*M)*Phi = 0 for the smallest magnitude ('sm') eigenvalues
@@ -163,7 +159,7 @@ catch ME
     rethrow(ME);
 end
 
-time_solver = toc(t_solver_start); 
+time_solver = toc(t_solver_start);
 fprintf('Solving completed in %.3f seconds.\n', time_solver);
 
 % Process Eigenvalues (Lambda = omega^2)

@@ -24,10 +24,17 @@ misc.area_type = FEM.area_type;
 
 xyz   = geom.xyz;
 conn  = geom.conn;
-presc  = bc.presc;
-fixity = bc.fixity;
-
 normal = geom.normal;
+
+presc  = [];
+if isfield(bc, 'presc') && ~isempty(bc.presc)
+    presc  = bc.presc;
+end
+
+fixity = [];
+if isfield(bc, 'fixity') && ~isempty(bc.fixity)
+    fixity = bc.fixity;
+end
 
 % Number of modes to extract (default to 10 if not specified)
 if isfield(FEM, 'num_modes')

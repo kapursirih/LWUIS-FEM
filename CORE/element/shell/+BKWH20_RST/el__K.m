@@ -181,7 +181,7 @@ K_dlt   = Kb_dlt + Ks_dlt + Kmb_dlt + Kmb_dlt.';      % Total Bubble Stiffness [
 % Combine coupling parts
 % Note: Using Ks_u_dlt only (neglecting bending coupling) is a common 
 % variant in DKMQ to maintain stability in distorted meshes.
-K_u_dlt = Ks_u_dlt + Kb_u_dlt_s;   % [24x4] Coupling Matrix
+K_u_dlt = Ks_u_dlt;   % [24x4] Coupling Matrix
 K_dlt_u = K_u_dlt.';  % [4x24] Transpose
 
 % Final Condensation (Schur Complement)
