@@ -1,36 +1,11 @@
-% case   : Simply supported (SS) under uniform loading of a sandwich plate.
-% ref    : sect. 10.1, paper by Katili et al (2018) Shear deformable shell element DKMQ24 for composite structures
-% update : [4/3/2026] running ulang kasus square dengan program terbaru
-
-%% 0. initialization Setup
-clc;
-fprintf('\n============================================================\n');
-fprintf('LWUIS-FEM\n[Loop Wrapper User Interface System for FEM]\n');
-fprintf('created by susilo widyatmoko\n');
-fprintf('============================================================\n\n');
 % just in case, save the recent result for backup
 if exist('recap_table', 'var')
-    fprintf('Recent result is existed.\n');
-    temp_filename = "temp_recap_table.mat";
-    save(temp_filename, 'recap_table');
-    fprintf('file is temporarily saved to %s for backup.\n\n', temp_filename);
+    save("temp_recap_table.mat", 'recap_table');
 end
 
-% Clear the variable, and close all window
-clear; close all; format short;
-
-% Prompt user to load external core libraries/paths if necessary
-resp = questdlg("Do you want to initialize the core program?", ... % The question
-    'Confirm Action', ...                          % Dialog box title
-    'Yes', 'No', 'Yes');                           % Button 1, Button 2, Default button
-switch resp
-    case 'Yes'
-        if exist('../../CORE/init.m', 'file')
-            run('../../CORE/init.m');
-        else
-            warning('CORE/init.m not found. Proceeding without initialization.');
-        end
-end
+% initialize first
+clear; clc; close all;
+run('../../CORE/init.m');
 
 % STRUCTURE GEOMETRY AND BOUNDARY
 % structure geometry
@@ -39,6 +14,7 @@ FEM.num_dof = 6;         % Degrees of Freedom per node
 FEM.elem_name = '';
 FEM.coef_fic = 10^-3;
 FEM.normal_type = 'real'; % element, average, adaptive, real
+FEM.angle_tol = 45;
 FEM.mass_type = 'consistent'; % consistent, lumped
 FEM.area_type = 'accurate';
 FEM.kappa = 5/6;

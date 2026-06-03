@@ -215,7 +215,7 @@ K_free = K_glob(free_dof, free_dof);
 F_free = F_glob(free_dof);
 
 % Hitung estimasi RCOND dari matriks K
-cond_K = condest(K_free); 
+rcond_K = rcond(full(K_free)); 
 
 t_solver_start = tic; % <--- [START TIMER 2]
 fprintf('Solving for %d elements...\n', n_elem);    % Solve
@@ -346,7 +346,7 @@ end
 
 geom.time_assembly = time_assembly;
 geom.time_solver   = time_solver;
-geom.cond_K = cond_K;
+geom.cond_K = rcond_K;
 
 
 glob.K = K_glob;

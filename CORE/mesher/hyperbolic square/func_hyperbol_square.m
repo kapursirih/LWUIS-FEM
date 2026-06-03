@@ -31,7 +31,7 @@ hold on;
 
 % Plot the exact analytical normal vectors
 quiver3(geom.xyz(:,1), geom.xyz(:,2), geom.xyz(:,3), ...
-    geom.normal_ril_nodal(:,1), geom.normal_ril_nodal(:,2), geom.normal_ril_nodal(:,3), ...
+    geom.normal_real_nodal(:,1), geom.normal_real_nodal(:,2), geom.normal_real_nodal(:,3), ...
     0.5, 'r', 'LineWidth', 1.5);
 
 axis equal;
@@ -68,7 +68,7 @@ function [FEM, geom, bc] = func(FEM)
     
     % Nodal Coordinates and Exact Normals
     xyz = [x_map(:), y_map(:), z_map(:)];
-    normal_real_nodal = n(x_map(:), y_map(:));
+    normal_ril_nodal = n(x_map(:), y_map(:));
     
     % Connectivity (conn)
     node_map = reshape(1:size(xyz,1), num_nodes_side, num_nodes_side);
@@ -82,11 +82,11 @@ function [FEM, geom, bc] = func(FEM)
     end
     
     % Convert Nodal Normals to Element Format [num_elems x 4 x 3]
-    normal_real = zeros(num_elems, num_elem_nodes, 3);
+    normal_ril = zeros(num_elems, num_elem_nodes, 3);
     for i = 1:num_elems
         for j = 1:num_elem_nodes
             node_id = conn(i, j);  % Look up the node ID
-            normal_real(i, j, :) = normal_real_nodal(node_id, :);
+            normal_ril(i, j, :) = normal_ril_nodal(node_id, :);
         end
     end
     
@@ -199,8 +199,8 @@ function [FEM, geom, bc] = func(FEM)
     geom.xyz = xyz;
     geom.conn = conn;
     geom.node_map = node_map;
-    geom.normal_real_nodal = normal_real_nodal;   % [num_nodes x 3] for Plotting
-    geom.normal_real       = normal_real;         % [num_elems x 4 x 3] for Solver
+    geom.normal_ril_nodal = normal_ril_nodal;   % [num_nodes x 3] for Plotting
+    geom.normal_ril       = normal_ril;         % [num_elems x 4 x 3] for Solver
     
     bc.fixity     = fixity;
     bc.fixity_map = fixity_map;

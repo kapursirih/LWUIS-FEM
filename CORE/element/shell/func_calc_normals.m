@@ -10,12 +10,6 @@ function geom = func_calc_normals(FEM, geom)
 %   geom.normal : [N_elems x 4 x 3] The chosen normal vector field
 % -------------------------------------------------------------------------
 
-    if nargin < 3
-        FEM.angle_tol = 25;
-    end
-    if nargin < 2
-        FEM.normal_type = 'adaptive'; % The safest default for shells
-    end
 
     angle_tol = FEM.angle_tol;
     normal_type = FEM.normal_type;

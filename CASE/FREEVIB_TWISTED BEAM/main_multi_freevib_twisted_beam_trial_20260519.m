@@ -6,6 +6,7 @@ end
 % initialize first
 clear; clc; close all;
 run('../../CORE/init.m');
+
 %% 1. PARAMETER DEFINITIONS (Easy to see and edit)
 range_num_mesh1    = {1, 6, 12, 12, 24, 24};
 range_num_mesh2    = {1, 1, 1,  2,  2,  4};
@@ -77,6 +78,7 @@ function [res]=func_loop_wrapper(FEM)
 FEM.elem_name = '';
 FEM.coef_fic = 10^-3;
 % FEM.normal_type = 'real'; % element, average, adaptive, real
+FEM.angle_tol = 45;
 FEM.mass_type = 'lumped'; % consistent, lumped
 FEM.area_type = 'accurate';
 FEM.kappa = 5/6;

@@ -82,6 +82,7 @@ function [out1, out2] = func_loop_wrapper(FEM)
 FEM.elem_name = '';
 FEM.coef_fic = 10^-6;
 % FEM.normal_type = 'real'; % element, average, adaptive, real
+FEM.angle_tol = 45;
 
 % MASS
 FEM.rho = 7.9 * 10^(-9);
@@ -112,7 +113,7 @@ FEM.fixity_code = [""; ""; ""; ""];
 
 % REPLACE THE BOUNDARY CONDITION
 bc=[];
-bc.fixity = [1 1 1 1 1 1 1];
+bc.fixity = [1 1 1 1 0 0 0];
 
 % MATERIAL CONSTITUTIVE
 % mat-1

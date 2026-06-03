@@ -77,6 +77,7 @@ function [res]=func_loop_wrapper(FEM)
 FEM.elem_name = '';
 FEM.coef_fic = 10^-3;
 % FEM.normal_type = 'real'; % element, average, adaptive, real
+FEM.angle_tol = 45;
 FEM.mass_type = 'lumped'; % consistent, lumped
 FEM.area_type = 'accurate';
 FEM.kappa = 5/6;
