@@ -68,8 +68,6 @@ n_mid  = 0.5 * (normal_p + normal_p(idx_j,:));
 % 4. BUILD CONSTRAINT MATRICES (Au)
 % -------------------------------------------------------------------------
 phi_k  = ((2 * h^2) / (kap * (1 - nu))) ./ (Lk.^2);
-% [t1_mid, t2_mid] = func_t(n_mid, t_ref);
-% phi_k = func_orthotrop_phi_k_(Lk, t1_mid, t2_mid, tsk, Hb, Hs);
 
 % Match arguments: phi_k, Lk_row, n_mid components, tsk, RNi
 [Au, Aphi, Agm, Adlt] = func_A_DKMQ(phi_k, Lk, n_mid, tsk, RNi);

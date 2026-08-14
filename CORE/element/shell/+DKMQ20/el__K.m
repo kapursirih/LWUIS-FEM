@@ -6,7 +6,10 @@ Hm = prop.Hm; % [3x3]
 Hb = prop.Hb; % [3x3]
 Hs = prop.Hs; % [2x2]
 Hmb = prop.Hmb;
-
+h = prop.h;
+kap = prop.kappa;
+nu = prop.nu;
+% Db = prop.Db;
 t_method = misc.t_method;
 t_option = misc.t_option;
 
@@ -46,9 +49,6 @@ n_mid  = 0.5 * (normal_p + normal_p(idx_j,:));
 
 % 4. BUILD CONSTRAINT MATRICES (Au)
 % -------------------------------------------------------------------------
-h = prop.h;
-kap = prop.kappa;
-nu = prop.nu;
 phi_k  = ((2 * h^2) / (kap * (1 - nu))) ./ (Lk.^2);
 
 % Match arguments: phi_k, Lk_row, n_mid components, tsk, RNi

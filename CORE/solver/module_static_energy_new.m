@@ -25,13 +25,13 @@ misc.num_dof = FEM.num_dof;
 xyz   = geom.xyz;
 conn  = geom.conn;
 
+% Safely Unpack
 normal  = [];
 if isfield(geom, 'normal') && ~isempty(geom.normal)
     normal = geom.normal;
 end
 
-
-% Safely Unpack Force Vectors
+% Safely Unpack (Force Vectors)
 f_body  = [];
 if isfield(force, 'body') && ~isempty(force.body)
     f_body = force.body;
@@ -45,7 +45,6 @@ end
 presc  = [];
 if isfield(bc, 'presc') && ~isempty(bc.presc)
     presc  = bc.presc;
-
 end
 
 fixity = [];
@@ -215,7 +214,7 @@ K_free = K_glob(free_dof, free_dof);
 F_free = F_glob(free_dof);
 
 % Hitung estimasi RCOND dari matriks K
-rcond_K = rcond(full(K_free)); 
+% rcond_K = rcond(full(K_free)); % disable this for the speed!
 
 t_solver_start = tic; % <--- [START TIMER 2]
 fprintf('Solving for %d elements...\n', n_elem);    % Solve
@@ -346,7 +345,7 @@ end
 
 geom.time_assembly = time_assembly;
 geom.time_solver   = time_solver;
-geom.cond_K = rcond_K;
+% geom.cond_K = rcond_K; % disable this for speed
 
 
 glob.K = K_glob;

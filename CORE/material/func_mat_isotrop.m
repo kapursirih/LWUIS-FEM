@@ -29,76 +29,79 @@ function [prop] = func_mat_isotrop(mat,sec)
 %     .Hs       : [2x2] Shear Stiffness Matrix
 %     .Dm, Db, Ds : Scalar stiffness moduli
 
-    % 1. UNPACK INPUTS
-    % ---------------------------------------------------------------------
-    nu    = mat.nu;
-    E     = mat.E;
-    kappa = mat.kappa;
-    h     = sec.h;
+% 1. UNPACK INPUTS
+% ---------------------------------------------------------------------
+nu    = mat.nu;
+E     = mat.E;
+kappa = mat.kappa;
+h     = sec.h;
+
+% 2. CALCULATE STIFFNESS MODULI
+% ---------------------------------------------------------------------
+% Membrane Stiffness Modulus (Dm) = E*h / (1-nu^2)
+Dm = (E * h) / (1 - nu^2);
+
+% Bending Stiffness Modulus (Db) = E*h^3 / (12*(1-nu^2))
+Db = (E * h^3) / (12 * (1 - nu^2));
+
+% Shear Stiffness Modulus (Ds) = G*h*kappa
+% Where Shear Modulus G = E / (2*(1+nu))
+Ds = (kappa * E * h) / (2 * (1 + nu));
+
+% 3. BUILD CONSTITUTIVE MATRICES
+% ---------------------------------------------------------------------
+% Membrane Matrix [3x3] (Plane Stress)
+% Relates strains [ex; ey; gam_xy] to forces [Nx; Ny; Nxy]
+Hm = Dm * [ 1,   nu,         0;
+    nu,    1,         0;
+    0,    0, (1-nu)/2 ];
+
+% Bending Matrix [3x3] (Plate Bending)
+% Relates curvatures [kx; ky; kxy] to moments [Mx; My; Mxy]
+Hb = Db * [ 1,   nu,         0;
+    nu,    1,         0;
+    0,    0, (1-nu)/2 ];
+
+% Shear Matrix [2x2]
+% Relates shear strains [gam_xz; gam_yz] to shear forces [Qx; Qy]
+Hs = Ds * [ 1, 0;
+    0, 1 ];
+
+Hmb = zeros(3);
+
+% 4. PACK OUTPUTS
+% ---------------------------------------------------------------------
+prop.nu    = nu;
+prop.E     = E;
+prop.h     = h;
+prop.kappa = kappa;
+prop.mat = mat;
+prop.sec = sec;
+
+prop.Dm = Dm;
+prop.Db = Db;
+prop.Ds = Ds;
+
+prop.Hm = Hm;
+prop.Hb = Hb;
+prop.Hs = Hs;
+prop.Hmb  = Hmb;
+
+
+
+if isfield(mat, 'rho')
     rho   = mat.rho;
-
-
-    % 2. CALCULATE STIFFNESS MODULI
-    % ---------------------------------------------------------------------
-    % Membrane Stiffness Modulus (Dm) = E*h / (1-nu^2)
-    Dm = (E * h) / (1 - nu^2);
-    
-    % Bending Stiffness Modulus (Db) = E*h^3 / (12*(1-nu^2))
-    Db = (E * h^3) / (12 * (1 - nu^2));
-    
-    % Shear Stiffness Modulus (Ds) = G*h*kappa
-    % Where Shear Modulus G = E / (2*(1+nu))
-    Ds = (kappa * E * h) / (2 * (1 + nu));
-
-    % 3. BUILD CONSTITUTIVE MATRICES
-    % ---------------------------------------------------------------------
-    % Membrane Matrix [3x3] (Plane Stress)
-    % Relates strains [ex; ey; gam_xy] to forces [Nx; Ny; Nxy]
-    Hm = Dm * [ 1,   nu,         0;
-               nu,    1,         0;
-                0,    0, (1-nu)/2 ];
-
-    % Bending Matrix [3x3] (Plate Bending)
-    % Relates curvatures [kx; ky; kxy] to moments [Mx; My; Mxy]
-    Hb = Db * [ 1,   nu,         0;
-               nu,    1,         0;
-                0,    0, (1-nu)/2 ];
-
-    % Shear Matrix [2x2]
-    % Relates shear strains [gam_xz; gam_yz] to shear forces [Qx; Qy]
-    Hs = Ds * [ 1, 0;
-                0, 1 ];
-
-    Hmb = zeros(3);
-
-
     rho_m  = rho * h;
     rho_b  = rho * (h^3) / 12;
     rho_mb = 0;
     rho_fic = rho_b * 1; % Fictitious drilling inertia for 6th DOF
 
-
     prop.rho_m = rho_m;
     prop.rho_b = rho_b;
     prop.rho_mb = rho_mb;
     prop.rho_fic = rho_fic;
+end
 
-    % 4. PACK OUTPUTS
-    % ---------------------------------------------------------------------
-    prop.nu    = nu;
-    prop.E     = E;
-    prop.h     = h;
-    prop.kappa = kappa;
-    prop.mat = mat;
-    prop.sec = sec;
 
-    prop.Dm = Dm;
-    prop.Db = Db;
-    prop.Ds = Ds;
-    
-    prop.Hm = Hm;
-    prop.Hb = Hb;
-    prop.Hs = Hs;
-    prop.Hmb  = Hmb;
-   
+
 end
